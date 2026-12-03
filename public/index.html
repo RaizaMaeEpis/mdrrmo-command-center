@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#081426"><title>MDRRMO Command Center | Malitbog</title>
+<link rel="preconnect" href="https://unpkg.com"><link rel="preconnect" href="https://tile.openstreetmap.org">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<div class="app-shell">
+  <aside class="sidebar" id="sidebar">
+    <div class="brand"><div class="brand-mark">M</div><div><strong>MDRRMO</strong><span>COMMAND CENTER</span></div></div>
+    <div class="office-label">MALITBOG • SOUTHERN LEYTE</div>
+    <nav class="side-nav" aria-label="Main navigation">
+      <a class="nav-item active" href="#overview"><span class="nav-icon">▦</span> Overview</a>
+      <a class="nav-item" href="#incidents"><span class="nav-icon">⚑</span> Incident Queue <b id="navPending" class="nav-count">0</b></a>
+      <a class="nav-item" href="#map-section"><span class="nav-icon">⌖</span> Live Incident Map</a>
+      <a class="nav-item" href="#dispatch"><span class="nav-icon">⇧</span> Dispatch & Responders</a>
+    </nav>
+    <div class="sidebar-bottom">
+      <div class="side-status"><span class="status-dot" id="sideDot"></span><div><b id="sideConnection">Not connected</b><small>API connection</small></div></div>
+      <button class="side-link" id="settingsOpen">⚙ <span>API Settings</span></button>
+      <div class="sidebar-foot">MDRRMO MALITBOG<br><span>Operations monitoring system</span></div>
+    </div>
+  </aside>
+
+  <main class="main-content">
+    <header class="topbar">
+      <div class="top-left"><button class="mobile-menu" id="menuToggle" aria-label="Toggle navigation">☰</button><div><div class="eyebrow">OPERATIONS / MONITORING</div><h1>Command Overview</h1></div></div>
+      <div class="top-actions">
+        <div class="connection-pill"><span class="status-dot" id="connectionDot"></span><span id="connectionText">API NOT CONNECTED</span></div>
+        <button class="icon-button" id="notificationToggle" title="Enable browser notifications" aria-label="Enable notifications">♧</button>
+        <button class="refresh-button" id="refreshBtn"><span>↻</span> Refresh data</button>
+        <div class="clock-block"><strong id="clock">--:--:--</strong><small id="today">Loading date…</small></div>
+      </div>
+    </header>
+
+    <section class="welcome-row" id="overview">
+      <div><div class="eyebrow">MUNICIPAL DISASTER RISK REDUCTION & MANAGEMENT OFFICE</div><h2>Situation at a glance</h2><p>Monitor incoming reports, track incidents, and coordinate field response.</p></div>
+      <div class="live-indicator"><span class="pulse"></span> COMMAND CENTER ACTIVE</div>
+    </section>
+
+    <section class="stats-grid" aria-label="Emergency statistics">
+      <article class="stat-card"><div class="stat-top"><span>Total Reports</span><span class="stat-symbol blue">▤</span></div><strong id="statTotal">—</strong><small>All records received</small></article>
+      <article class="stat-card"><div class="stat-top"><span>Reported Incidents</span><span class="stat-symbol amber">⚑</span></div><strong id="statReported">—</strong><small>Awaiting action / review</small></article>
+      <article class="stat-card"><div class="stat-top"><span>Persons Affected</span><span class="stat-symbol violet">♙</span></div><strong id="statAffected">—</strong><small>Across listed incidents</small></article>
+      <article class="stat-card"><div class="stat-top"><span>Dispatched</span><span class="stat-symbol cyan">⇧</span></div><strong id="statDispatched">—</strong><small>Response deployed</small></article>
+      <article class="stat-card"><div class="stat-top"><span>Resolved</span><span class="stat-symbol green">✓</span></div><strong id="statResolved">—</strong><small>Marked as resolved</small></article>
+    </section>
+
+    <section class="content-grid">
+      <article class="panel incident-panel" id="incidents">
+        <div class="panel-heading"><div><div class="eyebrow">LIVE INTAKE</div><h3>Incoming Incident Queue</h3><p>Latest emergency reports from the public portal</p></div><span class="subtle-tag" id="queueCount">0 RECORDS</span></div>
+        <div class="table-tools"><div class="search-wrap">⌕ <input id="searchInput" placeholder="Search incidents…" aria-label="Search incidents"></div><select id="statusFilter" aria-label="Filter by status"><option value="all">All statuses</option><option value="reported">Reported</option><option value="dispatched">Dispatched</option><option value="resolved">Resolved</option></select></div>
+        <div class="table-wrap"><table><thead><tr><th>INCIDENT</th><th>TYPE</th><th>REPORTED</th><th>AFFECTED</th><th>STATUS</th><th></th></tr></thead><tbody id="incidentRows"><tr><td colspan="6" class="empty-cell"><span class="empty-icon">⌁</span><b>No incident data loaded</b><small>Connect the PHP API to view actual reports.</small></td></tr></tbody></table></div>
+        <div class="panel-footer"><span id="queueFoot">Waiting for API connection</span><button class="text-button" id="clearSelection">Clear selection</button></div>
+      </article>
+
+      <article class="panel detail-panel">
+        <div class="panel-heading"><div><div class="eyebrow">SELECTED RECORD</div><h3>Incident Details</h3><p>Review report information</p></div><span class="detail-indicator">● DETAILS</span></div>
+        <div id="incidentDetail" class="detail-empty"><div class="empty-icon large">⌖</div><b>No incident selected</b><span>Select a report in the queue to inspect its details.</span></div>
+      </article>
+    </section>
+
+    <section class="lower-grid">
+      <article class="panel map-panel" id="map-section">
+        <div class="panel-heading"><div><div class="eyebrow">GEOSPATIAL MONITORING</div><h3>Live Incident Map</h3><p>Incident locations from submitted GPS coordinates</p></div><span class="map-legend"><i></i> Report location</span></div>
+        <div id="incidentMap" role="application" aria-label="OpenStreetMap showing incident locations"></div>
+        <div class="map-footer"><span>© OpenStreetMap contributors</span><span id="mapCount">0 mapped locations</span></div>
+      </article>
+      <article class="panel dispatch-panel" id="dispatch">
+        <div class="panel-heading"><div><div class="eyebrow">FIELD OPERATIONS</div><h3>Responder Coordination</h3><p>Prepare a dispatch for the selected incident</p></div><span class="subtle-tag">DISPATCH</span></div>
+        <div id="dispatchNotice" class="dispatch-notice">Select an incident to prepare a response.</div>
+        <form id="dispatchForm">
+          <label>Selected incident<input id="dispatchIncident" type="text" placeholder="No incident selected" readonly></label>
+          <label>Assigned responder / team<input id="responderName" type="text" placeholder="Enter responder or team name" required></label>
+          <label>Contact number<input id="responderContact" type="tel" placeholder="Responder contact number"></label>
+          <label>Dispatch instructions<textarea id="dispatchNotes" rows="3" placeholder="Enter response instructions…"></textarea></label>
+          <button class="dispatch-button" id="dispatchSubmit" type="submit" disabled>⇧ &nbsp; Dispatch responder</button>
+          <small class="form-hint">Dispatch stays unavailable until a dispatch API endpoint is configured.</small>
+        </form>
+      </article>
+    </section>
+    <footer class="page-footer"><span>© <span id="year"></span> MDRRMO Malitbog, Southern Leyte</span><span>Command Center • Operations Dashboard</span></footer>
+  </main>
+</div>
+
+<div class="toast-region" id="toastRegion" aria-live="polite"></div>
+<div class="modal-backdrop" id="settingsModal" hidden>
+  <section class="settings-modal" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+    <div class="modal-heading"><div><div class="eyebrow">SYSTEM CONFIGURATION</div><h2 id="settingsTitle">API connection settings</h2></div><button class="icon-button" id="settingsClose" aria-label="Close settings">×</button></div>
+    <p class="modal-intro">Connect this dashboard to the existing Render PHP API. Settings are stored in this browser only.</p>
+    <form id="settingsForm">
+      <label>API base URL<input id="apiBase" type="url" value="https://mdrrmo-api-stli.onrender.com" required></label>
+      <label>Incident list endpoint<input id="listPath" value="/public/api/incidents/list.php" required></label>
+      <label>Incident details endpoint<input id="detailPath" value="/public/api/incidents/view.php" required></label>
+      <label>Dispatch endpoint <span class="optional">OPTIONAL</span><input id="dispatchPath" placeholder="/public/api/dispatch/create.php"></label>
+      <label>Live event stream URL <span class="optional">OPTIONAL • SERVER-SENT EVENTS</span><input id="eventUrl" type="url" placeholder="https://your-api.example.com/events"></label>
+      <div class="settings-note"><b>Integration note</b><span>Your PHP API must allow this website's origin through CORS. The current incident API does not yet confirm a dispatch or live-event route, so those controls remain inactive until you provide supported endpoints.</span></div>
+      <div class="modal-actions"><button type="button" class="secondary-button" id="testConnection">Test connection</button><button type="submit" class="primary-button">Save & connect</button></div>
+      <div id="settingsFeedback" class="settings-feedback" aria-live="polite"></div>
+    </form>
+  </section>
+</div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="/app.js"></script>
+</body></html>
