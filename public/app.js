@@ -49,6 +49,10 @@
       if (config.dispatch === '/public/api/dispatch/create.php') {
         config.dispatch = defaults.dispatch;
       }
+
+      if (config.dispatchList === '/public/api/dispatch/list.php') {
+        config.dispatchList = defaults.dispatchList;
+      }
     } catch (error) {
       config = {...defaults};
     }
@@ -444,8 +448,7 @@
       buzzerTimer = null;
     }
   }
-
-  function playBuzzer() {
+    function playBuzzer() {
     if (alarmMuted || buzzerTimer) return;
 
     try {
@@ -958,12 +961,12 @@
       );
     }
   }
-
-  function openSettings() {
+    function openSettings() {
     $('apiBase').value = config.base;
     $('listPath').value = config.list;
     $('detailPath').value = config.detail;
     $('dispatchPath').value = config.dispatch;
+    $('dispatchListPath').value = config.dispatchList;
     $('eventUrl').value = config.events;
 
     $('settingsFeedback').textContent = '';
@@ -983,6 +986,7 @@
       list: $('listPath').value.trim(),
       detail: $('detailPath').value.trim(),
       dispatch: $('dispatchPath').value.trim(),
+      dispatchList: $('dispatchListPath').value.trim(),
       events: $('eventUrl').value.trim()
     };
 
@@ -1214,6 +1218,7 @@
           list: $('listPath').value.trim(),
           detail: $('detailPath').value.trim(),
           dispatch: $('dispatchPath').value.trim(),
+          dispatchList: $('dispatchListPath').value.trim(),
           events: $('eventUrl').value.trim()
         };
 
