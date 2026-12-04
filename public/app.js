@@ -23,6 +23,13 @@
   let lastLoadAt = null;
   let hasBaseline = false;
 
+  // Emergency alert state
+  let alertQueue = [];
+  let activeAlert = null;
+  let buzzerTimer = null;
+  let alarmMuted = false;
+  let audioContext = null;
+
   function readConfig() {
     try {
       const saved = JSON.parse(
@@ -429,6 +436,222 @@
     }
   }
 
+  /* EMERGENCY ALERT POPUP AND BUZZER */
+
+  function stopBuzzer() {
+    if (buzzerTimer) {
+      clearInterval(buzzerTimer);
+      buzzerTimer = null;
+    }
+  }
+
+  function playBuzzer() {
+    if (alarmMuted || buzzerTimer) return;
+
+    try {
+      const AudioContextClass =
+        window.AudioContext || window.webkitAudioContext;
+
+      if (!AudioContextClass) return;
+
+      audioContext = audioContext || new AudioContextClass();
+
+      const beep = () => {
+        if (alarmMuted || !audioContext) return;
+
+        const oscillator = audioContext.createOscillator();
+        const gain = audioContext.createGain();
+
+        oscillator.type = 'sawtooth';
+        oscillator.frequency.value = 880;
+        gain.gain.value = 0.045;
+
+        oscillator.connect(gain);
+        gain.connect(audioContext.destination);
+
+        oscillator.start();
+        oscillator.stop(audioContext.currentTime + 0.22);
+      };
+
+      if (audioContext.state === 'suspended') {
+        audioContext.resume().then(beep).catch(() => {});
+      } else {
+        beep();
+      }
+
+      buzzerTimer = setInterval(beep, 900);
+    } catch (error) {
+      // Browser audio may require prior user interaction.
+    }
+  }
+
+  function showEmergencyAlert(item) {
+    activeAlert = item;
+    alarmMuted = false;
+
+    const old = $('emergencyAlert');
+    if (old) old.remove();
+
+    const id = incidentId(item);
+    const coords =
+      item.latitude != null && item.longitude != null
+        ? Number(item.latitude).toFixed(6) + ', ' +
+          Number(item.longitude).toFixed(6)
+        : 'GPS coordinates unavailable';
+
+    const overlay = document.createElement('div');
+    overlay.id = 'emergencyAlert';
+
+    overlay.style.cssText = `
+      position:fixed;
+      inset:0;
+      z-index:99999;
+      background:rgba(2,8,20,.82);
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      padding:18px;
+      overflow-y:auto;
+    `;
+
+    overlay.innerHTML = `
+      <section role="alertdialog" aria-modal="true"
+        aria-labelledby="emergencyAlertTitle"
+        style="
+          width:100%;
+          max-width:680px;
+          max-height:90vh;
+          overflow-y:auto;
+          box-sizing:border-box;
+          background:#641b25;
+          color:#fff;
+          border:3px solid #ff4545;
+          border-radius:18px;
+          padding:clamp(20px,4vw,32px);
+          box-shadow:0 0 38px rgba(255,0,0,.55);
+          font-family:Arial,sans-serif;
+        ">
+        <div style="display:flex;align-items:center;gap:12px">
+          <div aria-hidden="true"
+            style="font-size:38px;line-height:1">🚨</div>
+          <div>
+            <div style="color:#ffc1c1;font-weight:bold;
+              letter-spacing:2px;font-size:12px">
+              TOMAS OPPUS MDRRMO • NEW EMERGENCY REPORT
+            </div>
+            <h2 id="emergencyAlertTitle"
+              style="font-size:clamp(21px,4vw,29px);margin:8px 0 0">
+              Incident #${escapeHTML(id)} ·
+              ${escapeHTML(item.emergency_type || 'Emergency')}
+            </h2>
+          </div>
+        </div>
+
+        <hr style="border:0;border-top:1px solid #b84b55;margin:20px 0">
+
+        <div style="display:grid;grid-template-columns:
+          repeat(auto-fit,minmax(190px,1fr));gap:16px">
+          <div style="grid-column:1/-1">
+            <div style="color:#ffc1c1;font-size:11px;font-weight:bold">
+              INCIDENT DESCRIPTION
+            </div>
+            <div style="margin-top:5px;overflow-wrap:anywhere">
+              ${escapeHTML(item.description || 'No description provided')}
+            </div>
+          </div>
+          <div>
+            <div style="color:#ffc1c1;font-size:11px;font-weight:bold">
+              PERSONS AFFECTED
+            </div>
+            <div style="margin-top:5px">
+              ${escapeHTML(item.persons_affected ?? 'Not provided')}
+            </div>
+          </div>
+          <div>
+            <div style="color:#ffc1c1;font-size:11px;font-weight:bold">
+              DATE AND TIME REPORTED
+            </div>
+            <div style="margin-top:5px">
+              ${escapeHTML(formatDate(item.reported_at || item.created_at))}
+            </div>
+          </div>
+          <div style="grid-column:1/-1">
+            <div style="color:#ffc1c1;font-size:11px;font-weight:bold">
+              GPS COORDINATES
+            </div>
+            <div style="margin-top:5px">${escapeHTML(coords)}</div>
+          </div>
+        </div>
+
+        <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:26px">
+          <button id="acknowledgeAlert" type="button"
+            style="background:#ff4545;color:white;border:0;
+              padding:13px 17px;border-radius:8px;font-weight:bold;
+              cursor:pointer">
+            Acknowledge Alert
+          </button>
+          <button id="viewAlertIncident" type="button"
+            style="background:#176b83;color:white;border:0;
+              padding:13px 17px;border-radius:8px;font-weight:bold;
+              cursor:pointer">
+            View Incident
+          </button>
+          <button id="muteAlert" type="button"
+            style="background:#263b54;color:white;border:1px solid #60758d;
+              padding:13px 17px;border-radius:8px;cursor:pointer">
+            Mute Alarm
+          </button>
+        </div>
+
+        <div style="margin-top:14px;color:#ffd5d5;font-size:11px">
+          Verify the report and contact the appropriate response team.
+          This alert does not dispatch responders automatically.
+        </div>
+      </section>
+    `;
+
+    document.body.appendChild(overlay);
+    playBuzzer();
+
+    $('acknowledgeAlert').addEventListener('click', () => {
+      stopBuzzer();
+      overlay.remove();
+      activeAlert = null;
+      showNextEmergencyAlert();
+    });
+
+    $('viewAlertIncident').addEventListener('click', () => {
+      stopBuzzer();
+      overlay.remove();
+      activeAlert = null;
+      selectIncident(item);
+
+      $('incidentDetail').scrollIntoView({
+        behavior: 'smooth',
+        block: 'center'
+      });
+
+      showNextEmergencyAlert();
+    });
+
+    $('muteAlert').addEventListener('click', () => {
+      alarmMuted = true;
+      stopBuzzer();
+      $('muteAlert').textContent = 'Alarm Muted';
+      $('muteAlert').disabled = true;
+    });
+  }
+
+  function showNextEmergencyAlert() {
+    if (activeAlert || !alertQueue.length) return;
+    showEmergencyAlert(alertQueue.shift());
+  }
+
+  function queueEmergencyAlert(item) {
+    alertQueue.push(item);
+    showNextEmergencyAlert();
+  }
+
   function announceNew(item) {
     const id = String(incidentId(item));
 
@@ -443,6 +666,8 @@
       'Incident #' + id + ' • ' +
       (item.emergency_type || 'Emergency report')
     );
+
+    queueEmergencyAlert(item);
 
     if (
       notificationsEnabled &&
@@ -1069,5 +1294,12 @@
   loadIncidents({silent: true});
   loadDispatchHistory();
   connectEventStream();
+
+  // Check for new incidents every 15 seconds.
+  setInterval(() => {
+    if (!document.hidden) {
+      loadIncidents({silent: true});
+    }
+  }, 15000);
 
 })();
